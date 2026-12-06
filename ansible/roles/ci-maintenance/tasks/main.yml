@@ -28,6 +28,13 @@
     dest: /usr/local/sbin/ci-cleanup
     mode: "0750"
 
+- name: Install the CI cleanup service for runner job hooks
+  ansible.builtin.template:
+    src: ci-cleanup.service.j2
+    dest: /etc/systemd/system/ci-cleanup.service
+    mode: "0644"
+  notify: Reload systemd
+
 - name: Schedule CI cleanup every 30 minutes
   ansible.builtin.cron:
     name: Clean unused CI storage

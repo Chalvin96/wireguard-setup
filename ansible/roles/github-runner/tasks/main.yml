@@ -224,6 +224,16 @@
   when: item is not skipped
   no_log: true
 
+- name: Install the job-completed hook
+  ansible.builtin.copy:
+    dest: /usr/local/sbin/ci-job-completed
+    mode: "0755"
+    content: |
+      #!/bin/bash
+      # Managed by Ansible. Queues ci-cleanup.service (ci-maintenance role)
+      # without delaying the job; never fails the job.
+      systemctl start --no-block ci-cleanup.service 2>/dev/null || true
+
 - name: Write runner units
   ansible.builtin.template:
     src: actions-runner.service.j2

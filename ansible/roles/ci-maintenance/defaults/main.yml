@@ -1,3 +1,10 @@
 ---
 # Above this CI disk use, the cleanup also removes all unused images and cache.
 ci_cleanup_pressure_percent: 80
+# Containers running longer than this are left over from jobs: ci-job-timeout
+# ends every job within an hour.
+ci_cleanup_orphan_hours: 6
+# Runner TMPDIR entries older than this are removed.
+ci_cleanup_tmp_minutes: 180
+# Docker build cache kept between cleanups.
+ci_cleanup_builder_max_space: 4GB

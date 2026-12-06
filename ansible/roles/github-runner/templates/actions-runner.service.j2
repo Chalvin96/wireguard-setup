@@ -18,6 +18,11 @@ Environment=HOME={{ github_runner_home }}/{{ item.name }}/home
 Environment=XDG_CACHE_HOME={{ github_runner_home }}/.cache
 Environment=XDG_DATA_HOME={{ github_runner_home }}/.local/share
 Environment=RUNNER_ALLOW_RUNASROOT=1
+# One pnpm store for every runner. pnpm/action-setup sets PNPM_HOME inside the
+# per-runner HOME, which otherwise puts a full store copy in each runner.
+Environment=pnpm_config_store_dir={{ github_runner_home }}/.pnpm-store
+# Frees job storage as soon as a job ends instead of at the next cron run.
+Environment=ACTIONS_RUNNER_HOOK_JOB_COMPLETED=/usr/local/sbin/ci-job-completed
 # A private temp dir: under the shared /tmp, files one job leaves behind (e.g. a
 # pnpm store at /tmp/.pnpm-store) break others. Inside the home it also stays on
 # the same filesystem as the runner's caches.

@@ -1,0 +1,8 @@
+# Managed by Ansible. Started by cron and by each runner's job-completed hook;
+# starting it while it runs is a no-op, and the script's lock covers cron.
+[Unit]
+Description=Clean unused CI storage
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/timeout --kill-after=30s 30m /usr/local/sbin/ci-cleanup

@@ -102,8 +102,8 @@ services:
       test: ["CMD-SHELL", "pg_isready -U ${PENPOT_DATABASE_USERNAME}"]
       interval: 2s
       timeout: 10s
-      retries: 5
-      start_period: 2s
+      retries: 15
+      start_period: 30s
     environment:
       - POSTGRES_INITDB_ARGS=--data-checksums
       - POSTGRES_DB=${PENPOT_DATABASE_NAME}

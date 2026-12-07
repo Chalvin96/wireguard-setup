@@ -13,10 +13,12 @@ services:
     environment:
       - PENPOT_FLAGS=${PENPOT_FLAGS}
       - PENPOT_PUBLIC_URI=${PENPOT_PUBLIC_URI}
+      - PENPOT_ADMIN_CONSOLE_URI=http://penpot-admin-console:3000
       - PENPOT_HTTP_SERVER_MAX_BODY_SIZE=${PENPOT_HTTP_SERVER_MAX_BODY_SIZE}
       - PENPOT_HTTP_SERVER_MAX_MULTIPART_BODY_SIZE=${PENPOT_HTTP_SERVER_MAX_MULTIPART_BODY_SIZE}
     depends_on:
       - penpot-backend
+      - penpot-admin-console
       - penpot-exporter
       - penpot-mcp
     networks:
@@ -33,6 +35,7 @@ services:
       - PENPOT_FLAGS=${PENPOT_FLAGS}
       - PENPOT_SECRET_KEY=${PENPOT_SECRET_KEY}
       - PENPOT_PUBLIC_URI=${PENPOT_PUBLIC_URI}
+      - PENPOT_ADMIN_CONSOLE_URI=http://penpot-admin-console:3000
       - PENPOT_DATABASE_URI=${PENPOT_DATABASE_URI}
       - PENPOT_DATABASE_USERNAME=${PENPOT_DATABASE_USERNAME}
       - PENPOT_DATABASE_PASSWORD=${PENPOT_DATABASE_PASSWORD}
@@ -43,8 +46,27 @@ services:
       - PENPOT_HTTP_SERVER_MAX_BODY_SIZE=${PENPOT_HTTP_SERVER_MAX_BODY_SIZE}
       - PENPOT_HTTP_SERVER_MAX_MULTIPART_BODY_SIZE=${PENPOT_HTTP_SERVER_MAX_MULTIPART_BODY_SIZE}
     depends_on:
-      - penpot-postgres
-      - penpot-valkey
+      penpot-postgres:
+        condition: service_healthy
+      penpot-valkey:
+        condition: service_healthy
+    networks:
+      - penpot
+
+  penpot-admin-console:
+    image: "penpotapp/admin-console:${PENPOT_VERSION}"
+    restart: unless-stopped
+    mem_limit: 512m
+    environment:
+      - PENPOT_PUBLIC_URI=${PENPOT_PUBLIC_URI}
+      - PENPOT_INTERNAL_URI=http://penpot-frontend:8080
+      - PENPOT_SECRET_KEY=${PENPOT_SECRET_KEY}
+      - PENPOT_DATABASE_URI=${PENPOT_DATABASE_URI}
+      - PENPOT_DATABASE_USERNAME=${PENPOT_DATABASE_USERNAME}
+      - PENPOT_DATABASE_PASSWORD=${PENPOT_DATABASE_PASSWORD}
+    depends_on:
+      penpot-postgres:
+        condition: service_healthy
     networks:
       - penpot
 
@@ -60,9 +82,14 @@ services:
     restart: unless-stopped
     mem_limit: 1g
     environment:
-      - PENPOT_PUBLIC_URI=http://penpot-frontend:8080
+      - PENPOT_FLAGS=${PENPOT_FLAGS}
+      - PENPOT_PUBLIC_URI=${PENPOT_PUBLIC_URI}
+      - PENPOT_INTERNAL_URI=http://penpot-frontend:8080
       - PENPOT_SECRET_KEY=${PENPOT_SECRET_KEY}
       - PENPOT_REDIS_URI=${PENPOT_REDIS_URI}
+    depends_on:
+      penpot-valkey:
+        condition: service_healthy
     networks:
       - penpot
 
@@ -71,6 +98,12 @@ services:
     restart: unless-stopped
     mem_limit: 1g
     stop_signal: SIGINT
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PENPOT_DATABASE_USERNAME}"]
+      interval: 2s
+      timeout: 10s
+      retries: 5
+      start_period: 2s
     environment:
       - POSTGRES_INITDB_ARGS=--data-checksums
       - POSTGRES_DB=${PENPOT_DATABASE_NAME}
@@ -85,6 +118,12 @@ services:
     image: "{{ penpot_valkey_image }}"
     restart: unless-stopped
     mem_limit: 192m
+    healthcheck:
+      test: ["CMD-SHELL", "valkey-cli ping | grep PONG"]
+      interval: 1s
+      timeout: 3s
+      retries: 5
+      start_period: 3s
     environment:
       - VALKEY_EXTRA_FLAGS=--maxmemory 128mb --maxmemory-policy volatile-lfu
     networks:

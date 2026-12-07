@@ -99,7 +99,7 @@ docker_apps_home: "/var/lib/apps" # bind mount from /srv/apps
 docker_apps_subuid: 231072 # 65,536 subordinate UIDs/GIDs; must not overlap existing ranges
 
 # Tools host: Penpot
-penpot_version: "2.15.4"
+penpot_version: "2.19.5"
 penpot_postgres_image: "postgres:15"
 penpot_valkey_image: "valkey/valkey:8.1"
 penpot_port: 9001

@@ -1,8 +1,9 @@
 #!/bin/bash
-# Managed by Ansible. Prunes the rootful CI Docker daemon.
+# Managed by Ansible. Prunes the rootful CI Docker daemon and runner directories.
 set -uo pipefail
 export PATH="${PATH:-/usr/bin:/bin}:/usr/sbin:/sbin"
 metrics=/var/lib/prometheus/node-exporter
+home={{ github_runner_home | quote }}
 exec 9>/run/lock/ci-cleanup.lock
 flock -n 9 || exit 0
 
@@ -14,13 +15,56 @@ write_metrics() {
 # Prune even while jobs run: Docker never removes an image, volume or cache
 # record that a running container or build uses. Skipping busy hosts let
 # storage grow without bound once several runners shared a daemon.
-used() { df --output=pcent {{ github_runner_home | quote }} | tail -n 1 | tr -dc '0-9'; }
+used() { df --output=pcent "$home" | tail -n 1 | tr -dc '0-9'; }
 
 success=1
+
+# ci-job-timeout ends every job within an hour, so a container running far
+# longer was left behind by a job (e.g. a compose stack it never took down).
+cutoff=$(( $(date +%s) - {{ ci_cleanup_orphan_hours }} * 3600 ))
+{% raw %}
+while read -r id created; do
+    [[ -n "$id" ]] || continue
+    if (( $(date -d "$created" +%s) < cutoff )); then
+        docker rm -fv "$id" > /dev/null || success=0
+    fi
+done < <(docker ps -q | xargs -r docker inspect --format '{{.Id}} {{.Created}}')
+{% endraw %}
+
 docker container prune -f --filter until=6h || success=0
 docker image prune -f || success=0
 docker volume prune -f || success=0
+docker network prune -f || success=0
 docker builder prune -af --filter until=24h || success=0
+docker builder prune -af --max-used-space {{ ci_cleanup_builder_max_space | quote }} || success=0
+
+# Runner directories. Each runner self-updates by unpacking bin.<version> and
+# externals.<version> beside the old ones and never deletes the old ones.
+for runner in "$home"/*/; do
+    runner=${runner%/}
+    [[ -L "$runner/bin" ]] || continue
+    current=$(readlink "$runner/bin")
+    current=${current##*/bin.}
+    for old in "$runner"/bin.* "$runner"/externals.*; do
+        [[ -d "$old" ]] || continue
+        version=${old##*/bin.}
+        version=${version##*/externals.}
+        [[ "$version" == "$current" ]] || rm -rf -- "$old" || success=0
+    done
+    # Self-update staging, kept by the runner after the update finishes.
+    find "$runner/_work" -maxdepth 1 -name _update -mmin +60 -exec rm -rf -- {} + 2>/dev/null
+    # TMPDIR files that jobs left behind. The runner process keeps its .NET
+    # diagnostic sockets there for as long as it runs.
+    find "$runner/tmp" -mindepth 1 -maxdepth 1 -mmin +{{ ci_cleanup_tmp_minutes }} \
+        ! -name 'dotnet-diagnostic-*' ! -name 'clr-debug-pipe-*' -exec rm -rf -- {} + 2>/dev/null
+    # Per-runner pnpm stores, removed once nothing has written to them for a
+    # day: the PNPM_HOME store that pnpm_config_store_dir replaced, and the
+    # store container jobs keep at the root of their _work mount.
+    for store in "$runner/_work/.pnpm-store" "$runner/home/setup-pnpm/node_modules/.bin/store"; do
+        [[ -d "$store" ]] || continue
+        [[ -n "$(find "$store" -mmin -1440 -print -quit)" ]] || rm -rf -- "$store" || success=0
+    done
+done
 
 # Under disk pressure, also drop unused images, named volumes and all cache.
 pressure={{ ci_cleanup_pressure_percent }}

@@ -22,7 +22,7 @@ Environment=RUNNER_ALLOW_RUNASROOT=1
 # per-runner HOME, which otherwise puts a full store copy in each runner.
 Environment=pnpm_config_store_dir={{ github_runner_home }}/.pnpm-store
 # Frees job storage as soon as a job ends instead of at the next cron run.
-Environment=ACTIONS_RUNNER_HOOK_JOB_COMPLETED=/usr/local/sbin/ci-job-completed
+Environment=ACTIONS_RUNNER_HOOK_JOB_COMPLETED=/usr/local/sbin/ci-job-completed.sh
 # A private temp dir: under the shared /tmp, files one job leaves behind (e.g. a
 # pnpm store at /tmp/.pnpm-store) break others. Inside the home it also stays on
 # the same filesystem as the runner's caches.

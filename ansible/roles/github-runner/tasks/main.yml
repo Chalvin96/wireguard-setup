@@ -224,15 +224,21 @@
   when: item is not skipped
   no_log: true
 
+# The runner only runs hook files ending in .sh, .ps1 or .js.
 - name: Install the job-completed hook
   ansible.builtin.copy:
-    dest: /usr/local/sbin/ci-job-completed
+    dest: /usr/local/sbin/ci-job-completed.sh
     mode: "0755"
     content: |
       #!/bin/bash
       # Managed by Ansible. Queues ci-cleanup.service (ci-maintenance role)
       # without delaying the job; never fails the job.
       systemctl start --no-block ci-cleanup.service 2>/dev/null || true
+
+- name: Remove the hook path the runner rejects
+  ansible.builtin.file:
+    path: /usr/local/sbin/ci-job-completed
+    state: absent
 
 - name: Write runner units
   ansible.builtin.template:
